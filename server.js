@@ -6,10 +6,14 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
-const sharp = require('sharp');
 const { WebSocketServer } = require('ws');
+const config = require('./config');
 
 const PORT = Number(process.env.PORT) || 3000;
+// 图片功能总开关：默认读 config.js（false 关闭），也可用环境变量 ENABLE_IMAGE=true/false 覆盖
+const IMAGE_ENABLED = process.env.ENABLE_IMAGE != null
+  ? /^(1|true|yes)$/i.test(String(process.env.ENABLE_IMAGE).trim())
+  : Boolean(config.IMAGE_ENABLED);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const VIEW_DIR = path.join(__dirname, 'views');
 const FILTER_FILE = path.join(__dirname, 'filter.txt');
@@ -79,11 +83,15 @@ function schedulePersist() {
 function loadHistory() {
   try {
     const saved = JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf8'));
-    if (Array.isArray(saved.history)) history.push(...saved.history.slice(-HISTORY_LIMIT));
+    if (Array.isArray(saved.history)) {
+      const list = saved.history.slice(-HISTORY_LIMIT);
+      // 关闭图片开关时只恢复纯文字弹幕
+      history.push(...(IMAGE_ENABLED ? list : list.filter((m) => !m.image)));
+    }
     if (Array.isArray(saved.allTexts)) allTexts.push(...saved.allTexts.slice(-CLOUD_LIMIT));
     seq = Number(saved.seq) || history.reduce((m, x) => Math.max(m, x.id || 0), 0);
-    totalCount = saved.totalCount != null ? Number(saved.totalCount) : history.length;
-    imageCount = Number(saved.imageCount) || history.filter((m) => m.image).length;
+    totalCount = IMAGE_ENABLED && saved.totalCount != null ? Number(saved.totalCount) : history.length;
+    imageCount = IMAGE_ENABLED ? (Number(saved.imageCount) || history.filter((m) => m.image).length) : 0;
     console.log(`[存储] 已恢复本场记录，本场 ${totalCount} 条`);
   } catch (err) {
     /* 首次运行无历史文件 */
@@ -101,6 +109,8 @@ const IMAGE_PREFIX_RE = /^data:image\/(jpeg|jpg|png|webp|gif|bmp);base64,/i;
 let activeImageJobs = 0;
 
 async function saveUploadedImage(rawImage, id) {
+  // 仅在图片开关开启时才加载 sharp，纯文字默认模式不依赖原生图片模块
+  const sharp = require('sharp');
   if (typeof rawImage !== 'string') throw new Error('图片格式不正确');
   const clean = rawImage.trim();
   const isDataUrl = clean.startsWith('data:');
@@ -319,16 +329,22 @@ async function handleSend(req, res) {
 
   let payload = {};
   try {
-    payload = JSON.parse(await readBody(req));
+    payload = JSON.parse(await readBody(req, IMAGE_ENABLED ? MAX_BODY_BYTES : 64 * 1024));
   } catch (err) {
-    return sendJSON(res, 400, { ok: false, error: '发送内容过大或格式有误，请换一张照片试试' });
+    return sendJSON(res, 400, {
+      ok: false,
+      error: IMAGE_ENABLED ? '发送内容过大或格式有误，请换一张照片试试' : '发送内容过大或格式有误，请缩短后重试',
+    });
   }
 
   const text = normalizeText(payload.text);
-  const rawImg = typeof payload.image === 'string' ? payload.image.trim() : '';
+  const rawImg = IMAGE_ENABLED && typeof payload.image === 'string' ? payload.image.trim() : '';
+  if (!IMAGE_ENABLED && payload.image) {
+    return sendJSON(res, 400, { ok: false, code: 'image_disabled', error: '本场未开启照片上传功能' });
+  }
   const hasImage = rawImg.length > 0;
   if (!text && !hasImage) {
-    return sendJSON(res, 400, { ok: false, error: '写一句话或选一张照片再发送吧' });
+    return sendJSON(res, 400, { ok: false, error: IMAGE_ENABLED ? '写一句话或选一张照片再发送吧' : '写一句话再发送吧' });
   }
 
   const nick = normalizeText(payload.nick).slice(0, 12);
@@ -403,6 +419,10 @@ async function handleQr(req, res, query) {
 }
 
 function serveUpload(req, res, pathname) {
+  if (!IMAGE_ENABLED) {
+    res.writeHead(404).end('Not found');
+    return;
+  }
   const name = path.basename(pathname);
   if (!/^img_\d+_[a-f0-9]+\.jpg$/.test(name)) {
     res.writeHead(404).end('Not found');
@@ -475,17 +495,18 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/info') {
       return sendJSON(res, 200, {
         ok: true,
+        imageEnabled: IMAGE_ENABLED,
         total: totalCount,
         closed,
-        imageCount,
+        imageCount: IMAGE_ENABLED ? imageCount : 0,
         history: history.slice(-40),
-        photos: history.filter((m) => m.image).slice(-120),
+        photos: IMAGE_ENABLED ? history.filter((m) => m.image).slice(-120) : [],
       });
     }
     if (req.method === 'GET' && pathname === '/api/photos') {
       return sendJSON(res, 200, {
         ok: true,
-        photos: history.filter((m) => m.image).slice(-120),
+        photos: IMAGE_ENABLED ? history.filter((m) => m.image).slice(-120) : [],
       });
     }
     if (req.method === 'GET' && pathname === '/api/cloud') {
@@ -526,9 +547,10 @@ const server = http.createServer(async (req, res) => {
       if (pathname === '/api/stats') {
         return sendJSON(res, 200, {
           ok: true,
+          imageEnabled: IMAGE_ENABLED,
           total: totalCount,
           blocked: blockedCount,
-          imageCount,
+          imageCount: IMAGE_ENABLED ? imageCount : 0,
           words: filterWords.length,
           screens: clients.size,
         });
@@ -574,14 +596,15 @@ wss.on('connection', (ws) => {
   ws.on('close', () => clients.delete(ws));
 
   clients.add(ws);
-  // 新连上的大屏补发最近几条，刷新后不至于空场；同时下发照片列表供照片流模式使用
+  // 新连上的大屏补发最近几条，刷新后不至于空场；图片开关开启时才下发照片列表
   ws.send(JSON.stringify({
     type: 'init',
+    imageEnabled: IMAGE_ENABLED,
     total: totalCount,
-    imageCount,
+    imageCount: IMAGE_ENABLED ? imageCount : 0,
     closed,
     history: history.slice(-24),
-    photos: history.filter((m) => m.image).slice(-60),
+    photos: IMAGE_ENABLED ? history.filter((m) => m.image).slice(-60) : [],
   }));
 });
 
@@ -613,12 +636,13 @@ fs.watchFile(FILTER_FILE, { interval: 1000 }, loadFilter);
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log('');
-  console.log('  弹幕 · 照片互动墙已启动');
+  console.log(IMAGE_ENABLED ? '  弹幕 · 照片互动墙已启动' : '  弹幕互动墙已启动（纯文字模式）');
   console.log(`  大屏地址  http://localhost:${PORT}`);
   for (const ip of localAddresses()) {
     console.log(`  局域网    http://${ip}:${PORT}   （同一 WiFi 的手机可扫码）`);
   }
   console.log(`  管理台    http://localhost:${PORT}/admin?key=${ADMIN_KEY}`);
+  console.log(`  图片功能  ${IMAGE_ENABLED ? '已开启（config.js 的 IMAGE_ENABLED = true）' : '默认关闭。开启：改 config.js 里 IMAGE_ENABLED: true 后重启'}`);
   console.log('');
   console.log('  跨网络公网访问：再开一个终端执行  ./start.sh');
   console.log('  管理台密钥保存在 .admin-key，也可用环境变量 ADMIN_KEY 覆盖。');

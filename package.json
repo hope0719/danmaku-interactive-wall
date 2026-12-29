@@ -2,7 +2,7 @@
   "name": "danmaku-wall",
   "version": "2.0.0",
   "private": true,
-  "description": "扫码即发的现场弹幕与照片互动墙：文字与照片实时上墙横向滚动、词云与敏感词过滤",
+  "description": "扫码即发的现场弹幕互动墙：默认纯文字横滚、词云与敏感词过滤，config.js 中 IMAGE_ENABLED 开关可选开启图片上传与大屏横滚",
   "scripts": {
     "start": "node server.js",
     "tunnel": "cloudflared tunnel --url http://localhost:3000"

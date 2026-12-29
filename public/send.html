@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="format-detection" content="telephone=no">
-<title>发弹幕 · 传照片上墙</title>
+<title>发弹幕 · 实时上墙</title>
 <style>
   :root{
     --ink:#f2f6ff;
@@ -177,24 +177,24 @@
 
 <div class="wrap">
   <div class="top">
-    <span class="badge"><i></i>LIVE 弹幕 · 照片墙</span>
+    <span class="badge"><i></i><span id="badgeText">LIVE 弹幕墙</span></span>
     <span class="online"><i></i>发送即上墙</span>
   </div>
 
   <div class="hero">
-    <h1>说点什么、晒张照片，<br>让全场都看见</h1>
-    <p>可以只写一句话，也可以配一张相册照片；照片会跟着弹幕一起在大屏左右滚动。</p>
+    <h1 id="heroTitle">说点什么，<br>让全场都看见</h1>
+    <p id="heroSub">写一句简短的话，发送后就会实时出现在现场大屏上。</p>
   </div>
 
   <div class="card">
     <div class="closed-tip" id="closedTip">本场互动已结束，感谢参与。想再发的话请等主持人重新开启。</div>
-    <textarea id="text" maxlength="40" placeholder="写一句简短的话（选照片后也可不写）…" autocomplete="off" enterkeyhint="send"></textarea>
+    <textarea id="text" maxlength="40" placeholder="写一句简短的话…" autocomplete="off" enterkeyhint="send"></textarea>
     <div class="row">
       <span class="count" id="count">0 / 40</span>
     </div>
 
     <input type="file" id="photoInput" accept="image/*" style="display:none">
-    <div class="photo-picker" id="photoPicker">
+    <div class="photo-picker" id="photoPicker" style="display:none">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#7de2ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
         <rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m21 15-4.5-4.5L7 20"/>
       </svg>
@@ -234,10 +234,10 @@
 
   <div class="recent">
     <div class="t">刚刚上墙</div>
-    <div id="recentList"><div class="none">还没有人发言或晒照片，你可以是第一个</div></div>
+    <div id="recentList"><div class="none" id="emptyRecent">还没有人发言，你可以是第一个</div></div>
   </div>
 
-  <div class="foot">扫码即发 · 无需关注 · 请友善发言、友善晒图<br><span style="opacity:.7">微信提示「即将离开微信」时，点击继续访问即可</span></div>
+  <div class="foot"><span id="footTip">扫码即发 · 无需关注 · 请友善发言</span><br><span style="opacity:.7">微信提示「即将离开微信」时，点击继续访问即可</span></div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -260,9 +260,27 @@
   var sending = false;
   var compressing = false;
   var isClosed = false;
+  var imageEnabled = false; // 图片功能开关：默认关闭，由服务端 /api/info 与 WS init 下发
   var photoDataUrl = '';
   var recent = [];
   var toastTimer;
+
+  function applyImageMode(enabled) {
+    imageEnabled = Boolean(enabled);
+    if (!imageEnabled && photoDataUrl) clearPhoto();
+    photoPicker.style.display = imageEnabled ? 'flex' : 'none';
+    document.title = imageEnabled ? '发弹幕 · 传照片上墙' : '发弹幕 · 实时上墙';
+    document.getElementById('badgeText').textContent = imageEnabled ? 'LIVE 弹幕 · 照片墙' : 'LIVE 弹幕墙';
+    document.getElementById('heroTitle').innerHTML = imageEnabled ? '说点什么、晒张照片，<br>让全场都看见' : '说点什么，<br>让全场都看见';
+    document.getElementById('heroSub').textContent = imageEnabled
+      ? '可以只写一句话，也可以配一张相册照片；照片会跟着弹幕一起在大屏左右滚动。'
+      : '写一句简短的话，发送后就会实时出现在现场大屏上。';
+    textEl.placeholder = imageEnabled ? '写一句简短的话（选照片后也可不写）…' : '写一句简短的话…';
+    document.getElementById('footTip').textContent = imageEnabled
+      ? '扫码即发 · 无需关注 · 请友善发言、友善晒图'
+      : '扫码即发 · 无需关注 · 请友善发言';
+    renderRecent();
+  }
 
   function setClosed(v) {
     isClosed = v;
@@ -309,7 +327,7 @@
     photoInput.value = '';
     previewImg.src = '';
     previewBox.classList.remove('on');
-    photoPicker.style.display = 'flex';
+    photoPicker.style.display = imageEnabled ? 'flex' : 'none';
   }
 
   function renderPreview(dataUrl) {
@@ -362,11 +380,11 @@
   }
 
   photoPicker.addEventListener('click', function () {
-    if (isClosed) return;
+    if (isClosed || !imageEnabled) return;
     photoInput.click();
   });
   document.getElementById('rechooseBtn').addEventListener('click', function () {
-    if (!isClosed) photoInput.click();
+    if (!isClosed && imageEnabled) photoInput.click();
   });
   document.getElementById('removePhotoBtn').addEventListener('click', clearPhoto);
 
@@ -397,7 +415,11 @@
 
   function renderRecent() {
     if (!recent.length) {
-      listEl.innerHTML = '<div class="none">还没有人发言或晒照片，你可以是第一个</div>';
+      listEl.innerHTML = '';
+      var emptyEl = document.createElement('div');
+      emptyEl.className = 'none';
+      emptyEl.textContent = imageEnabled ? '还没有人发言或晒照片，你可以是第一个' : '还没有人发言，你可以是第一个';
+      listEl.appendChild(emptyEl);
       return;
     }
     listEl.innerHTML = '';
@@ -452,9 +474,9 @@
       return;
     }
     var text = textEl.value.trim();
-    var img = photoDataUrl;
+    var img = imageEnabled ? photoDataUrl : '';
     if (!text && !img) {
-      toast('写一句话或选一张照片再发送吧', 'err');
+      toast(imageEnabled ? '写一句话或选一张照片再发送吧' : '写一句话再发送吧', 'err');
       textEl.focus();
       return;
     }
@@ -462,10 +484,13 @@
     sending = true;
     updateSendState(img ? '正在上传照片…' : '正在发送…');
 
+    var body = { text: text, nick: nickEl.value.trim() };
+    if (img) body.image = img;
+
     fetch('/api/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: text, nick: nickEl.value.trim(), image: img || '' })
+      body: JSON.stringify(body)
     })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; }); })
       .then(function (res) {
@@ -504,6 +529,7 @@
       try { data = JSON.parse(e.data); } catch (err) { return; }
 
       if (data.type === 'init') {
+        applyImageMode(Boolean(data.imageEnabled));
         if (data.closed) setClosed(true);
         return;
       }
@@ -538,6 +564,7 @@
   }
 
   fetch('/api/info').then(function (r) { return r.json(); }).then(function (d) {
+    if (d && typeof d.imageEnabled === 'boolean') applyImageMode(d.imageEnabled);
     if (d && d.history) { recent = d.history.slice(-20); renderRecent(); }
     if (d && d.closed) setClosed(true);
     connectPreview();

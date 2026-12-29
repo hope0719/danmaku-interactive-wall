@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>现场弹幕 · 照片互动墙</title>
+<title>现场弹幕互动墙</title>
 <style>
   :root{
     --bg:#05070f;
@@ -314,10 +314,10 @@
     <header>
       <div class="brand">
         <span class="live"><i></i>LIVE</span>
-        <h1>弹幕 · 照片互动墙</h1>
+        <h1 id="brandTitle">弹幕互动墙</h1>
       </div>
       <div class="hud">
-        <div class="modes" role="group" aria-label="大屏展示模式">
+        <div class="modes" id="modeSwitch" role="group" aria-label="大屏展示模式" style="display:none">
           <button type="button" id="modeMix" class="active">图文滚动</button>
           <button type="button" id="modePhoto">照片流</button>
         </div>
@@ -325,11 +325,11 @@
       </div>
     </header>
 
-    <!-- 默认：文字弹幕 + 带图卡片在同一片轨道区域左右滚动 -->
+    <!-- 默认：文字弹幕（图片开关开启后，带图卡片与弹幕在同一区域左右滚动） -->
     <div class="lane-area" id="laneArea">
       <div class="empty" id="empty">
-        <b>扫码，发一句话或晒一张现场照片</b>
-        <span>微信扫一扫右侧二维码 · 照片和弹幕一起在大屏滚动</span>
+        <b id="emptyTitle">扫码，发一句话上墙</b>
+        <span id="emptySub">微信扫一扫右侧二维码，弹幕实时在大屏滚动</span>
       </div>
     </div>
 
@@ -347,9 +347,9 @@
     </div>
 
     <footer>
-      <div><span class="num" id="total">0</span>条内容上墙</div>
-      <div class="sep"></div>
-      <div><span class="num" id="photoTotal">0</span>张照片</div>
+      <div><span class="num" id="total">0</span><span id="totalLabel">条弹幕上墙</span></div>
+      <div id="photoStat" style="display:none"><span class="num" id="photoTotal">0</span>张照片</div>
+      <div class="sep" id="photoSep" style="display:none"></div>
       <div class="sep"></div>
       <div class="dotstate" id="state"><i></i><span id="stateText">实时连接中</span></div>
       <div class="push-right">
@@ -364,15 +364,15 @@
 
   <aside class="side">
     <div class="qr-shell">
-      <img id="qr" alt="扫码发弹幕或上传照片" width="248" height="248">
+      <img id="qr" alt="扫码发弹幕" width="248" height="248">
       <svg class="scan-icon" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".18">
         <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/>
       </svg>
     </div>
     <div class="scan-title">
-      <b>微信扫一扫 · 发弹幕 / 传照片</b>
+      <b id="scanTitle">微信扫一扫 · 发弹幕</b>
       <span>无需加好友，任何网络都能发</span>
-      <div class="steps"><span class="step">① 扫码</span><span class="step">② 打字/选照片</span><span class="step">③ 上墙</span></div>
+      <div class="steps"><span class="step">① 扫码</span><span class="step" id="stepTwo">② 打字发送</span><span class="step">③ 上墙</span></div>
     </div>
     <div class="join" id="joinUrl">/send</div>
   </aside>
@@ -417,6 +417,28 @@
   var photoTotal = 0;
   var dir = -1;           // -1：从右往左；1：从左往右
   var mode = 'mix';       // mix | photo
+  var imageEnabled = false; // 图片功能开关：默认关闭，开启后由服务端下发 true
+
+  function applyImageMode(enabled) {
+    imageEnabled = Boolean(enabled);
+    document.getElementById('modeSwitch').style.display = imageEnabled ? 'inline-flex' : 'none';
+    document.getElementById('photoStat').style.display = imageEnabled ? 'inline' : 'none';
+    document.getElementById('photoSep').style.display = imageEnabled ? '' : 'none';
+    if (!imageEnabled) {
+      if (mode !== 'mix') setMode('mix');
+      photos = [];
+      photoTotal = 0;
+      photoTotalEl.textContent = '0';
+    }
+    document.title = imageEnabled ? '现场弹幕 · 照片互动墙' : '现场弹幕互动墙';
+    document.getElementById('brandTitle').textContent = imageEnabled ? '弹幕 · 照片互动墙' : '弹幕互动墙';
+    document.getElementById('totalLabel').textContent = imageEnabled ? '条内容上墙' : '条弹幕上墙';
+    document.getElementById('scanTitle').textContent = imageEnabled ? '微信扫一扫 · 发弹幕 / 传照片' : '微信扫一扫 · 发弹幕';
+    document.getElementById('stepTwo').textContent = imageEnabled ? '② 打字/选照片' : '② 打字发送';
+    qr.alt = imageEnabled ? '扫码发弹幕或上传照片' : '扫码发弹幕';
+    document.getElementById('emptyTitle').textContent = imageEnabled ? '扫码，发一句话或晒一张现场照片' : '扫码，发一句话上墙';
+    document.getElementById('emptySub').textContent = imageEnabled ? '微信扫一扫右侧二维码 · 照片和弹幕一起在大屏滚动' : '微信扫一扫右侧二维码，弹幕实时在大屏滚动';
+  }
 
   var activeNodes = new Map(); // id -> 当前屏幕上的 DOM 集合（供管理员单条撤下）
   var photos = [];             // 本场照片列表（供照片流循环补充）
@@ -545,7 +567,8 @@
 
   function spawnInLanes(msg, targetArea, laneArr, rowH, fontCss, speed, startX, fixedLane) {
     var lane = fixedLane != null ? (fixedLane % laneArr.length) : pickLane(laneArr);
-    var el = buildBubble(msg, Boolean(msg.image && targetArea === area));
+    var withThumb = Boolean(imageEnabled && msg.image && targetArea === area);
+    var el = buildBubble(msg, withThumb);
     if (fontCss) el.style.fontSize = fontCss;
     el.style.top = Math.round(lane * rowH + Math.max(4, (rowH - el.offsetHeight) * 0.4)) + 'px';
     targetArea.appendChild(el);
@@ -563,7 +586,7 @@
   function spawnMix(msg, startX) {
     if (inCloud || mode !== 'mix') return;
     if (!laneCount) measure();
-    var speed = msg.image ? IMG_SPEED : SPEED;
+    var speed = (imageEnabled && msg.image) ? IMG_SPEED : SPEED;
     spawnInLanes(msg, area, lanes, rowHeight, '', speed, startX);
     empty.classList.add('gone');
   }
@@ -571,7 +594,7 @@
   function spawnMixAtLane(msg, startX, fixedLane) {
     if (inCloud || mode !== 'mix') return;
     if (!laneCount) measure();
-    var speed = msg.image ? IMG_SPEED : SPEED;
+    var speed = (imageEnabled && msg.image) ? IMG_SPEED : SPEED;
     spawnInLanes(msg, area, lanes, rowHeight, '', speed, startX, fixedLane);
     empty.classList.add('gone');
   }
@@ -619,7 +642,7 @@
   }
 
   function spawnPfCard(p, startX) {
-    if (!p || !p.image || inCloud || mode !== 'photo') return;
+    if (!imageEnabled || !p || !p.image || inCloud || mode !== 'photo') return;
     var m = pfRowMetrics();
     if (pfLanes.length !== m.rows) pfLanes = new Array(m.rows).fill(0);
     var lane = pickLane(pfLanes);
@@ -731,6 +754,7 @@
   }
 
   function setMode(next) {
+    if (next === 'photo' && !imageEnabled) next = 'mix';
     if (mode === next) return;
     mode = next;
     modeMixBtn.classList.toggle('active', mode === 'mix');
@@ -908,11 +932,13 @@
 
     if (!list.length) {
       cloudEmpty.classList.add('on');
-      cloudMeta.textContent = '共 ' + msgCount + ' 条文字弹幕（本场另有照片 ' + photoTotal + ' 张）';
+      cloudMeta.textContent = imageEnabled ? '共 ' + msgCount + ' 条文字弹幕（本场另有照片 ' + photoTotal + ' 张）' : '共 ' + msgCount + ' 条文字弹幕';
       return;
     }
     cloudEmpty.classList.remove('on');
-    cloudMeta.textContent = '共 ' + msgCount + ' 条文字弹幕 · ' + list.length + ' 个高频词 · 照片 ' + photoTotal + ' 张';
+    cloudMeta.textContent = imageEnabled
+      ? '共 ' + msgCount + ' 条文字弹幕 · ' + list.length + ' 个高频词 · 照片 ' + photoTotal + ' 张'
+      : '共 ' + msgCount + ' 条文字弹幕 · ' + list.length + ' 个高频词';
 
     var W = cloudWords.clientWidth;
     var H = cloudWords.clientHeight;
@@ -1033,7 +1059,7 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && inCloud) resumeWall();
     if (e.key === '1') setMode('mix');
-    if (e.key === '2') setMode('photo');
+    if (e.key === '2' && imageEnabled) setMode('photo');
   });
 
   function connect() {
@@ -1052,18 +1078,19 @@
       try { data = JSON.parse(e.data); } catch (err) { return; }
 
       if (data.type === 'init') {
+        applyImageMode(Boolean(data.imageEnabled));
         total = data.total || 0;
-        photoTotal = data.imageCount || 0;
+        photoTotal = imageEnabled ? (data.imageCount || 0) : 0;
         totalEl.textContent = total;
         photoTotalEl.textContent = photoTotal;
-        photos = data.photos || [];
+        photos = imageEnabled ? (data.photos || []) : [];
         if (!shownInit) {
           shownInit = true;
           // 初始铺屏：每条轨道最多放 1 张，横向位置错开，保证零重叠且一打开画面就饱满
           if (!laneCount) measure();
           var initPool = (data.history || []).slice(-24);
-          var photoFirst = initPool.filter(function (x) { return x.image; }).slice(-4);
-          var textPool = initPool.filter(function (x) { return !x.image; });
+          var photoFirst = imageEnabled ? initPool.filter(function (x) { return x.image; }).slice(-4) : [];
+          var textPool = initPool.filter(function (x) { return !imageEnabled || !x.image; });
           var combined = [];
           var pa = 0, ta = 0;
           while ((pa < photoFirst.length || ta < textPool.length) && combined.length < laneCount) {
@@ -1076,12 +1103,13 @@
             spawnMixAtLane(m, startX, laneIdx);
           });
         }
-        refreshPfEmpty();
+        if (imageEnabled) refreshPfEmpty();
         if (data.closed) showCloud();
       } else if (data.type === 'danmaku' && data.message) {
         var m = data.message;
+        var hasImg = Boolean(imageEnabled && m.image);
         bumpTotal();
-        if (m.image) {
+        if (hasImg) {
           photoTotal += 1;
           photoTotalEl.textContent = photoTotal;
           photos.push(m);
@@ -1089,10 +1117,11 @@
           refreshPfEmpty();
         }
         if (inCloud) return;
+        var cleanMsg = hasImg ? m : { id: m.id, text: m.text, nick: m.nick, hue: m.hue, image: '' };
         if (mode === 'mix') {
-          spawnMix(m);
-        } else {
-          if (m.image) spawnPfCard(m);
+          spawnMix(cleanMsg);
+        } else if (imageEnabled) {
+          if (hasImg) spawnPfCard(m);
           if (m.text) {
             if (pfTopLanes.length !== 1) pfTopLanes = [0];
             spawnInLanes({ id: m.id, text: m.text, nick: m.nick, hue: m.hue, image: '' }, pfTop, pfTopLanes, 74, '21px', SPEED);
@@ -1102,7 +1131,7 @@
         removeById(data.id);
         total = Math.max(0, total - 1);
         totalEl.textContent = total;
-        if (data.hadImage) {
+        if (imageEnabled && data.hadImage) {
           photoTotal = Math.max(0, photoTotal - 1);
           photoTotalEl.textContent = photoTotal;
         }
