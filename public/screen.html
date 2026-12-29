@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>现场弹幕墙</title>
+<title>现场弹幕 · 照片互动墙</title>
 <style>
   :root{
     --bg:#05070f;
@@ -46,8 +46,8 @@
   /* ---------- 左侧舞台 ---------- */
   .main{position:relative;display:flex;flex-direction:column;min-width:0}
   header{
-    display:flex;align-items:flex-start;justify-content:space-between;
-    padding:30px 40px 0;position:relative;z-index:3;
+    display:flex;align-items:center;justify-content:space-between;gap:18px;
+    padding:24px 40px 0;position:relative;z-index:6;
   }
   .brand{display:flex;align-items:center;gap:12px}
   .live{
@@ -64,49 +64,118 @@
     background:linear-gradient(92deg,#ffffff,#a8c8ff 55%,#d8b6ff);
     -webkit-background-clip:text;background-clip:text;color:transparent;
   }
-  .clock{font-variant-numeric:tabular-nums;font-size:15px;color:var(--dim);letter-spacing:.12em;padding-top:6px}
+  .hud{display:flex;align-items:center;gap:14px}
+  .modes{
+    display:inline-flex;padding:3px;border-radius:999px;
+    border:1px solid rgba(150,190,255,.18);background:rgba(16,24,48,.65);backdrop-filter:blur(10px);
+  }
+  .modes button{
+    border:0;background:transparent;color:rgba(215,230,255,.68);
+    font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:.05em;
+    padding:7px 14px;border-radius:999px;cursor:pointer;transition:.2s;
+  }
+  .modes button.active{
+    background:linear-gradient(96deg,rgba(95,227,255,.24),rgba(155,107,255,.28));
+    color:#fff;box-shadow:inset 0 0 0 1px rgba(125,226,255,.35);
+  }
+  .clock{font-variant-numeric:tabular-nums;font-size:15px;color:var(--dim);letter-spacing:.12em}
 
-  /* ---------- 弹幕轨道 ---------- */
+  /* ---------- 弹幕/图文滚动轨道 ---------- */
   .lane-area{
-    position:relative;flex:1;min-height:0;margin:22px 0 0;overflow:hidden;
+    position:relative;flex:1;min-height:0;margin:20px 0 0;overflow:hidden;
     mask-image:linear-gradient(90deg,transparent 0,#000 4%,#000 97%,transparent 100%);
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 4%,#000 97%,transparent 100%);
   }
   .dm{
-    position:absolute;left:100%;top:0;display:inline-flex;align-items:center;gap:10px;
+    position:absolute;left:0;top:0;display:inline-flex;align-items:center;gap:10px;
     white-space:nowrap;will-change:transform;
-    font-size:clamp(22px,2.05vw,38px);font-weight:600;letter-spacing:.02em;
-    padding:6px 20px 8px;border-radius:999px;
-    background:rgba(12,20,40,.42);
+    font-size:clamp(20px,1.85vw,34px);font-weight:600;letter-spacing:.02em;
+    padding:6px 20px 6px;border-radius:999px;
+    background:rgba(12,20,40,.46);
     border:1px solid rgba(255,255,255,.09);
     backdrop-filter:blur(6px);
     box-shadow:0 10px 40px rgba(0,0,0,.28);
   }
   .dm .nick{
-    font-size:.62em;font-weight:600;opacity:.72;font-style:normal;
+    font-size:.62em;font-weight:600;opacity:.78;font-style:normal;
     padding:3px 10px;border-radius:999px;
     background:rgba(255,255,255,.1);
     max-width:9em;overflow:hidden;text-overflow:ellipsis;
   }
+  /* 带图弹幕卡片：与文字弹幕在同一轨道里左右滚动 */
+  .dm.photo-bubble{
+    padding:6px 18px 6px 8px;gap:12px;border-radius:20px;
+    background:linear-gradient(96deg,rgba(22,34,68,.78),rgba(14,22,44,.62));
+    border:1px solid rgba(125,226,255,.22);
+    box-shadow:0 12px 34px rgba(0,0,0,.36),0 0 24px hsl(var(--hue,190) 90% 60% / .18);
+  }
+  .dm.photo-bubble .thumb{
+    width:76px;height:76px;border-radius:14px;object-fit:cover;display:block;flex:0 0 auto;
+    box-shadow:0 4px 14px rgba(0,0,0,.35);background:rgba(255,255,255,.06);
+  }
+  .dm.photo-bubble .meta{display:flex;flex-direction:column;gap:5px;min-width:0;max-width:16em}
+  .dm.photo-bubble .meta .nick{align-self:flex-start;font-size:12px;padding:2px 9px}
+  .dm.photo-bubble .caption{
+    font-size:clamp(15px,1.2vw,22px);font-weight:600;line-height:1.25;
+    max-width:14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .dm.photo-bubble .photo-tag{
+    font-size:12px;font-weight:500;letter-spacing:.06em;color:rgba(125,226,255,.8);
+  }
   .empty{
     position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;
     color:rgba(220,232,255,.42);letter-spacing:.1em;
-    transition:opacity .6s ease;pointer-events:none;
+    transition:opacity .6s ease;pointer-events:none;z-index:1;
   }
   .empty b{display:block;font-size:clamp(20px,1.6vw,26px);font-weight:600;color:rgba(228,238,255,.62)}
   .empty span{font-size:14px}
   .empty.gone{opacity:0}
 
-  footer{
-    display:flex;align-items:center;gap:26px;
-    padding:0 40px 26px;position:relative;z-index:3;
-    font-size:13px;color:var(--dim);letter-spacing:.08em;
+  /* ---------- 照片流模式（大照片横向多行滚动） ---------- */
+  .photoflow{position:relative;flex:1;min-height:0;margin:20px 0 0;display:none;flex-direction:column;overflow:hidden;border-radius:20px}
+  body.photoflow-mode .photoflow{display:flex}
+  body.photoflow-mode #laneArea{display:none}
+  .pf-top{position:relative;height:74px;flex:0 0 auto;overflow:hidden;border-bottom:1px solid rgba(140,170,255,.1)}
+  .pf-top-label{
+    position:absolute;left:40px;top:50%;transform:translateY(-50%);z-index:2;
+    font-size:12px;letter-spacing:.14em;color:rgba(125,226,255,.7);
+    padding:5px 12px;border-radius:999px;background:rgba(8,14,30,.8);border:1px solid rgba(125,226,255,.2);
   }
-  .num{font-size:26px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.02em;margin-right:8px}
-  .sep{width:1px;height:26px;background:var(--line)}
+  .pf-rows{position:relative;flex:1;min-height:0;overflow:hidden;mask-image:linear-gradient(90deg,transparent 0,#000 4%,#000 96%,transparent 100%)}
+  .pf-card{
+    position:absolute;left:0;top:0;border-radius:20px;overflow:hidden;
+    background:linear-gradient(180deg,rgba(22,34,66,.9),rgba(12,20,40,.92));
+    border:1px solid rgba(140,190,255,.22);
+    box-shadow:0 18px 50px rgba(0,0,0,.45),0 0 28px rgba(95,227,255,.08);
+    will-change:transform;
+  }
+  .pf-card img{display:block;width:100%;object-fit:cover;background:rgba(255,255,255,.04)}
+  .pf-card .cap{
+    display:flex;align-items:center;gap:8px;padding:10px 14px;min-height:44px;
+  }
+  .pf-card .cap .nick{
+    flex:0 0 auto;font-style:normal;font-size:12px;font-weight:600;color:#9fdcff;
+    background:rgba(125,226,255,.12);padding:3px 9px;border-radius:999px;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .pf-card .cap .txt{font-size:15px;font-weight:600;color:#eef4ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .pf-empty{
+    position:absolute;inset:0;display:none;place-content:center;text-align:center;gap:10px;
+    color:rgba(220,232,255,.45);font-size:15px;letter-spacing:.1em;pointer-events:none;
+  }
+  .pf-empty.on{display:grid}
+  .pf-empty b{font-size:24px;color:rgba(230,240,255,.7)}
+
+  footer{
+    display:flex;align-items:center;gap:20px;
+    padding:0 40px 24px;position:relative;z-index:6;
+    font-size:13px;color:var(--dim);letter-spacing:.06em;
+  }
+  .num{font-size:24px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.02em;margin-right:6px}
+  .sep{width:1px;height:24px;background:var(--line)}
   .dotstate{display:inline-flex;align-items:center;gap:7px}
   .dotstate i{width:7px;height:7px;border-radius:50%;background:#48e0a4;box-shadow:0 0 10px #48e0a4;transition:.3s}
   .dotstate.off i{background:#ff7a7a;box-shadow:0 0 10px #ff7a7a}
-  .hint{margin-left:auto;display:flex;align-items:center;gap:10px;color:rgba(210,225,255,.4)}
+  .hint{display:flex;align-items:center;gap:10px;color:rgba(210,225,255,.4)}
   .hint svg{opacity:.6}
 
   /* ---------- 右侧二维码 ---------- */
@@ -136,7 +205,7 @@
   }
   .scan-title{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
   .scan-title b{font-size:20px;font-weight:700;letter-spacing:.08em}
-  .scan-title span{font-size:13px;color:var(--dim);letter-spacing:.14em}
+  .scan-title span{font-size:13px;color:var(--dim);letter-spacing:.1em}
   .steps{display:flex;gap:8px;margin-top:2px}
   .step{
     padding:5px 10px;border-radius:8px;font-size:11px;letter-spacing:.06em;
@@ -149,19 +218,20 @@
   }
   .scan-icon{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;opacity:.9}
 
-  /* ---------- 停止键 ---------- */
+  /* ---------- 控制键 ---------- */
   .ctrl{
-    display:inline-flex;align-items:center;gap:8px;margin-left:18px;
+    display:inline-flex;align-items:center;gap:8px;
     padding:9px 16px;border-radius:999px;
     border:1px solid rgba(150,190,255,.2);
     background:rgba(18,28,52,.62);
     color:rgba(228,240,255,.92);
-    font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:.08em;
-    cursor:pointer;transition:.2s;backdrop-filter:blur(10px);
+    font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:.06em;
+    cursor:pointer;transition:.2s;backdrop-filter:blur(10px);white-space:nowrap;
   }
   .ctrl:hover{border-color:rgba(125,226,255,.48);background:rgba(30,48,84,.78);box-shadow:0 0 26px rgba(95,227,255,.18)}
   .ctrl:active{transform:translateY(1px)}
   .ctrl svg{opacity:.78;flex:0 0 auto}
+  .push-right{margin-left:auto;display:flex;gap:10px}
 
   /* ---------- 词云 ---------- */
   .cloud{
@@ -209,10 +279,10 @@
   .cloud-empty.on{display:block}
 
   /* ---------- 窄屏 ---------- */
-  @media (max-width:900px){
+  @media (max-width:980px){
     .stage{grid-template-columns:1fr}
-    header{padding:20px 20px 0}
-    footer{padding:0 20px 18px;gap:16px}
+    header{padding:16px 20px 0;flex-wrap:wrap}
+    footer{padding:0 20px 18px;gap:12px;flex-wrap:wrap}
     .hint{display:none}
     .side{
       position:fixed;right:14px;bottom:14px;left:auto;top:auto;
@@ -222,8 +292,8 @@
     .side .scan-title,.side .join,.side .steps,.side .scan-icon{display:none}
     .qr-shell{padding:7px;border-radius:14px;animation:none}
     .qr-shell img{width:104px;height:104px}
-    .lane-area{margin-top:14px}
-    .ctrl{margin-left:auto;padding:8px 13px;font-size:11.5px}
+    .lane-area{margin-top:12px}
+    .push-right{margin-left:0}
     .cloud{padding:20px 18px 18px}
     .cloud-head h2{font-size:19px}
     .cloud-head p{font-size:11.5px}
@@ -244,47 +314,65 @@
     <header>
       <div class="brand">
         <span class="live"><i></i>LIVE</span>
-        <h1>现场弹幕墙</h1>
+        <h1>弹幕 · 照片互动墙</h1>
       </div>
-      <div class="clock" id="clock">--:--</div>
+      <div class="hud">
+        <div class="modes" role="group" aria-label="大屏展示模式">
+          <button type="button" id="modeMix" class="active">图文滚动</button>
+          <button type="button" id="modePhoto">照片流</button>
+        </div>
+        <div class="clock" id="clock">--:--</div>
+      </div>
     </header>
 
+    <!-- 默认：文字弹幕 + 带图卡片在同一片轨道区域左右滚动 -->
     <div class="lane-area" id="laneArea">
       <div class="empty" id="empty">
-        <b>扫码，把你想说的打在大屏上</b>
-        <span>微信扫一扫右侧二维码 · 不需要连同一个网络</span>
+        <b>扫码，发一句话或晒一张现场照片</b>
+        <span>微信扫一扫右侧二维码 · 照片和弹幕一起在大屏滚动</span>
+      </div>
+    </div>
+
+    <!-- 照片流模式：大照片卡片多行横向滚动 + 顶部纯文字弹幕带 -->
+    <div class="photoflow" id="photoFlow">
+      <div class="pf-top" id="pfTop">
+        <span class="pf-top-label">现场弹幕</span>
+      </div>
+      <div class="pf-rows" id="pfRows">
+        <div class="pf-empty" id="pfEmpty">
+          <b>还没有照片，等大家晒出来</b>
+          <span>右侧扫码上传相册照片，就会在这里横向滚动</span>
+        </div>
       </div>
     </div>
 
     <footer>
-      <div><span class="num" id="total">0</span>条弹幕已上墙</div>
+      <div><span class="num" id="total">0</span>条内容上墙</div>
+      <div class="sep"></div>
+      <div><span class="num" id="photoTotal">0</span>张照片</div>
       <div class="sep"></div>
       <div class="dotstate" id="state"><i></i><span id="stateText">实时连接中</span></div>
-      <div class="hint">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-          <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
-          <rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 17v4h-3"/>
-        </svg>
-        微信扫一扫，发送即上墙
+      <div class="push-right">
+        <button class="ctrl" id="dirBtn" type="button" title="切换滚动方向">← 向左滚动</button>
+        <button class="ctrl" id="cloudBtn" type="button">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+          <span id="cloudBtnLabel">停止 · 生成词云</span>
+        </button>
       </div>
-      <button class="ctrl" id="cloudBtn" type="button">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
-        <span id="cloudBtnLabel">停止 · 生成词云</span>
-      </button>
     </footer>
   </section>
 
   <aside class="side">
     <div class="qr-shell">
-      <img id="qr" alt="扫码发送弹幕" width="248" height="248">
+      <img id="qr" alt="扫码发弹幕或上传照片" width="248" height="248">
       <svg class="scan-icon" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".18">
         <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/>
       </svg>
     </div>
     <div class="scan-title">
-      <b>微信扫一扫 · 发弹幕</b>
+      <b>微信扫一扫 · 发弹幕 / 传照片</b>
       <span>无需加好友，任何网络都能发</span>
-      <div class="steps"><span class="step">① 扫码</span><span class="step">② 打字</span><span class="step">③ 上墙</span></div>
+      <div class="steps"><span class="step">① 扫码</span><span class="step">② 打字/选照片</span><span class="step">③ 上墙</span></div>
     </div>
     <div class="join" id="joinUrl">/send</div>
   </aside>
@@ -296,10 +384,10 @@
       <h2>本场弹幕 · 词云</h2>
       <p id="cloudMeta">正在整理…</p>
     </div>
-    <button class="cloud-back" id="cloudBack" type="button">返回实时弹幕</button>
+    <button class="cloud-back" id="cloudBack" type="button">返回实时大屏</button>
   </div>
   <div class="cloud-words" id="cloudWords">
-    <div class="cloud-empty" id="cloudEmpty">还没有弹幕，先让大家发几条</div>
+    <div class="cloud-empty" id="cloudEmpty">还没有文字弹幕，先让大家发几句祝福</div>
   </div>
 </div>
 
@@ -308,84 +396,387 @@
   var area = document.getElementById('laneArea');
   var empty = document.getElementById('empty');
   var totalEl = document.getElementById('total');
+  var photoTotalEl = document.getElementById('photoTotal');
   var clockEl = document.getElementById('clock');
   var stateEl = document.getElementById('state');
   var stateText = document.getElementById('stateText');
+  var modeMixBtn = document.getElementById('modeMix');
+  var modePhotoBtn = document.getElementById('modePhoto');
+  var dirBtn = document.getElementById('dirBtn');
+  var pfTop = document.getElementById('pfTop');
+  var pfRows = document.getElementById('pfRows');
+  var pfEmpty = document.getElementById('pfEmpty');
 
-  var SPEED = 168;        // 弹幕横向速度 px/s
-  var LANE_GAP = 300;     // 同一轨道两弹幕之间的最小间隔 ms
-  var lanes = [];         // 每条轨道下一次可用时间
+  var SPEED = 175;        // 文字横向速度 px/s
+  var IMG_SPEED = 155;    // 带图卡片横向速度 px/s
+  var LANE_GAP = 280;     // 同一轨道两个内容之间的最小间隔 ms
+  var lanes = [];
   var rowHeight = 0;
   var laneCount = 0;
-  var shown = 0;
   var total = 0;
+  var photoTotal = 0;
+  var dir = -1;           // -1：从右往左；1：从左往右
+  var mode = 'mix';       // mix | photo
+
+  var activeNodes = new Map(); // id -> 当前屏幕上的 DOM 集合（供管理员单条撤下）
+  var photos = [];             // 本场照片列表（供照片流循环补充）
+  var shownInit = false;
 
   var joinUrl = location.origin + '/send';
   document.getElementById('joinUrl').textContent = joinUrl.replace(/^https?:\/\//, '');
 
-  /* 二维码由服务端生成，保证任何网络下都能扫 */
   var qr = document.getElementById('qr');
   qr.src = '/api/qr.png?data=' + encodeURIComponent(joinUrl);
   qr.addEventListener('error', function () {
     qr.src = 'https://api.qrserver.com/v1/create-qr-code/?size=640x640&margin=8&data=' + encodeURIComponent(joinUrl);
   });
 
+  function trackNode(id, el) {
+    if (!id) return;
+    if (!activeNodes.has(id)) activeNodes.set(id, []);
+    activeNodes.get(id).push(el);
+    el._dmId = id;
+  }
+
+  function forgetNode(el) {
+    var id = el._dmId;
+    if (!id || !activeNodes.has(id)) return;
+    var arr = activeNodes.get(id);
+    var i = arr.indexOf(el);
+    if (i !== -1) arr.splice(i, 1);
+    if (!arr.length) activeNodes.delete(id);
+  }
+
+  function removeById(id) {
+    var arr = activeNodes.get(id) || [];
+    arr.forEach(function (el) {
+      el.getAnimations().forEach(function (a) { a.cancel(); });
+      el.remove();
+    });
+    activeNodes.delete(id);
+    photos = photos.filter(function (p) { return p.id !== id; });
+    refreshPfEmpty();
+  }
+
   function measure() {
-    var fontSize = Math.min(38, Math.max(22, window.innerWidth * 0.0205));
-    rowHeight = Math.round(fontSize * 2.05);
-    var h = area.clientHeight - 20;
+    var fontSize = Math.min(34, Math.max(20, window.innerWidth * 0.0185));
+    rowHeight = Math.round(Math.max(98, fontSize * 2.85));
+    var h = area.clientHeight - 16;
     laneCount = Math.max(3, Math.floor(h / rowHeight));
     var next = new Array(laneCount);
     for (var i = 0; i < laneCount; i++) next[i] = lanes[i] || 0;
     lanes = next;
   }
 
-  function pickLane() {
+  function pickLane(sets) {
     var best = 0, bestT = Infinity;
-    for (var i = 0; i < lanes.length; i++) {
-      if (lanes[i] < bestT) { bestT = lanes[i]; best = i; }
+    for (var i = 0; i < sets.length; i++) {
+      if (sets[i] < bestT) { bestT = sets[i]; best = i; }
     }
     return best;
   }
 
-  function spawn(msg) {
-    if (!laneCount) measure();
-    var el = document.createElement('div');
-    el.className = 'dm';
-    el.style.color = 'hsl(' + msg.hue + ' 96% 80%)';
-    el.style.textShadow = '0 0 24px hsl(' + msg.hue + ' 96% 58% / .55), 0 2px 12px rgba(0,0,0,.55)';
-
-    if (msg.nick) {
-      var n = document.createElement('i');
-      n.className = 'nick';
-      n.textContent = msg.nick;
-      n.style.color = 'hsl(' + msg.hue + ' 90% 88%)';
-      el.appendChild(n);
-    }
-    var t = document.createElement('span');
-    t.textContent = msg.text;
-    el.appendChild(t);
-
-    var lane = pickLane();
-    el.style.top = (lane * rowHeight + 12) + 'px';
-    area.appendChild(el);
-
-    var width = el.offsetWidth;
-    var areaW = area.clientWidth;
-    var travel = areaW + width;
-    var duration = (travel / SPEED) * 1000;
-
-    lanes[lane] = performance.now() + (width / SPEED) * 1000 + LANE_GAP;
+  /* 统一横向动画：从轨道右端进、左端出（dir=-1），或从左端进、右端出（dir=1） */
+  function runAcross(el, width, containerW, speed, laneSets, laneIdx, startXOverride, durationOverride) {
+    var fromX = startXOverride != null ? startXOverride : (dir === -1 ? containerW : -width);
+    var toX = dir === -1 ? -width : containerW;
+    var fullDur = ((containerW + width) / speed) * 1000;
+    var dur = durationOverride != null ? durationOverride : Math.max(1000, (Math.abs(fromX - toX) / speed) * 1000);
 
     var anim = el.animate(
-      [{ transform: 'translateX(0)' }, { transform: 'translateX(' + (-travel) + 'px)' }],
-      { duration: duration, easing: 'linear' }
+      [{ transform: 'translate3d(' + fromX + 'px,0,0)' }, { transform: 'translate3d(' + toX + 'px,0,0)' }],
+      { duration: dur, easing: 'linear' }
     );
-    anim.onfinish = function () { el.remove(); };
 
-    shown += 1;
-    if (shown === 1) empty.classList.add('gone');
+    // 占用该轨道：等到本卡片尾部进入屏幕后留出间隔，下一条才发车
+    var headArriveMs = dir === -1
+      ? Math.max(0, (containerW - fromX) / speed * 1000)
+      : Math.max(0, (0 - fromX) / speed * 1000);
+    var tailPassMs = (width / speed) * 1000;
+    laneSets[laneIdx] = Math.max(laneSets[laneIdx] || 0, performance.now() + headArriveMs + tailPassMs + LANE_GAP);
+
+    return { anim: anim, fullDur: fullDur };
   }
+
+  function buildBubble(msg, withThumb) {
+    var el = document.createElement('div');
+    if (withThumb) {
+      el.className = 'dm photo-bubble';
+      el.style.setProperty('--hue', msg.hue || 190);
+
+      var im = document.createElement('img');
+      im.className = 'thumb';
+      im.src = msg.image;
+      im.alt = '现场照片';
+      im.onerror = function () { im.style.display = 'none'; };
+      el.appendChild(im);
+
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      if (msg.nick) {
+        var n = document.createElement('i');
+        n.className = 'nick';
+        n.textContent = msg.nick;
+        n.style.color = 'hsl(' + msg.hue + ' 90% 88%)';
+        meta.appendChild(n);
+      }
+      var cap = document.createElement('span');
+      cap.className = msg.text ? 'caption' : 'photo-tag';
+      cap.textContent = msg.text || '晒了一张现场照片';
+      meta.appendChild(cap);
+      el.appendChild(meta);
+    } else {
+      el.className = 'dm';
+      el.style.color = 'hsl(' + msg.hue + ' 96% 80%)';
+      el.style.textShadow = '0 0 24px hsl(' + msg.hue + ' 96% 58% / .5), 0 2px 12px rgba(0,0,0,.55)';
+      if (msg.nick) {
+        var n2 = document.createElement('i');
+        n2.className = 'nick';
+        n2.textContent = msg.nick;
+        n2.style.color = 'hsl(' + msg.hue + ' 90% 88%)';
+        el.appendChild(n2);
+      }
+      var t = document.createElement('span');
+      t.textContent = msg.text || '';
+      el.appendChild(t);
+    }
+    return el;
+  }
+
+  function spawnInLanes(msg, targetArea, laneArr, rowH, fontCss, speed, startX, fixedLane) {
+    var lane = fixedLane != null ? (fixedLane % laneArr.length) : pickLane(laneArr);
+    var el = buildBubble(msg, Boolean(msg.image && targetArea === area));
+    if (fontCss) el.style.fontSize = fontCss;
+    el.style.top = Math.round(lane * rowH + Math.max(4, (rowH - el.offsetHeight) * 0.4)) + 'px';
+    targetArea.appendChild(el);
+
+    var width = el.offsetWidth;
+    // 重新按真实高度垂直居中，避免先测量时高度未就绪
+    el.style.top = Math.round(lane * rowH + Math.max(4, (rowH - el.offsetHeight) / 2)) + 'px';
+
+    var info = runAcross(el, width, targetArea.clientWidth, speed, laneArr, lane, startX);
+    trackNode(msg.id, el);
+    info.anim.onfinish = function () { forgetNode(el); el.remove(); };
+    return el;
+  }
+
+  function spawnMix(msg, startX) {
+    if (inCloud || mode !== 'mix') return;
+    if (!laneCount) measure();
+    var speed = msg.image ? IMG_SPEED : SPEED;
+    spawnInLanes(msg, area, lanes, rowHeight, '', speed, startX);
+    empty.classList.add('gone');
+  }
+
+  function spawnMixAtLane(msg, startX, fixedLane) {
+    if (inCloud || mode !== 'mix') return;
+    if (!laneCount) measure();
+    var speed = msg.image ? IMG_SPEED : SPEED;
+    spawnInLanes(msg, area, lanes, rowHeight, '', speed, startX, fixedLane);
+    empty.classList.add('gone');
+  }
+
+  /* ---------- 照片流模式 ---------- */
+  var pfLanes = [];
+  var pfTopLanes = [0];
+  var pfCards = new Set();
+  var pfBackfillTimer = null;
+
+  function pfRowMetrics() {
+    var h = pfRows.clientHeight || 600;
+    var rows = 3;
+    var rowH = Math.floor(h / rows);
+    var imgH = Math.max(110, rowH - 62);
+    var cardW = Math.round(imgH * 1.45);
+    return { rows: rows, rowH: rowH, imgH: imgH, cardW: cardW };
+  }
+
+  function buildPfCard(p, imgH, cardW) {
+    var card = document.createElement('div');
+    card.className = 'pf-card';
+    card.style.width = cardW + 'px';
+    var im = document.createElement('img');
+    im.src = p.image;
+    im.alt = '现场照片';
+    im.style.height = imgH + 'px';
+    im.style.maxHeight = imgH + 'px';
+    card.appendChild(im);
+
+    var cap = document.createElement('div');
+    cap.className = 'cap';
+    if (p.nick) {
+      var ni = document.createElement('i');
+      ni.className = 'nick';
+      ni.textContent = p.nick;
+      cap.appendChild(ni);
+    }
+    var tx = document.createElement('span');
+    tx.className = 'txt';
+    tx.textContent = p.text || '现场照片';
+    cap.appendChild(tx);
+    card.appendChild(cap);
+    return card;
+  }
+
+  function spawnPfCard(p, startX) {
+    if (!p || !p.image || inCloud || mode !== 'photo') return;
+    var m = pfRowMetrics();
+    if (pfLanes.length !== m.rows) pfLanes = new Array(m.rows).fill(0);
+    var lane = pickLane(pfLanes);
+
+    var card = buildPfCard(p, m.imgH, m.cardW);
+    card.style.top = (lane * m.rowH + 8) + 'px';
+    pfRows.appendChild(card);
+
+    var speed = 130;
+    var runInfo = runAcross(card, m.cardW, pfRows.clientWidth, speed, pfLanes, lane, startX);
+    pfCards.add(card);
+    trackNode(p.id, card);
+
+    runInfo.anim.onfinish = function () {
+      pfCards.delete(card);
+      forgetNode(card);
+      card.remove();
+      schedulePfBackfill();
+    };
+    refreshPfEmpty();
+  }
+
+  function schedulePfBackfill() {
+    if (pfBackfillTimer || inCloud || mode !== 'photo' || !photos.length) return;
+    pfBackfillTimer = setTimeout(function () {
+      pfBackfillTimer = null;
+      if (inCloud || mode !== 'photo' || !photos.length) return;
+      var m = pfRowMetrics();
+      if (pfLanes.length !== m.rows) pfLanes = new Array(m.rows).fill(0);
+      var perLane = Math.max(3, Math.floor(pfRows.clientWidth / (m.cardW + 60)));
+      var maxOnScreen = m.rows * perLane;
+      var now = performance.now();
+      // 密度不足时给空闲轨道补一张历史照片，循环滚动
+      if (pfCards.size < maxOnScreen * 0.85) {
+        for (var i = 0; i < pfLanes.length; i++) {
+          if (pfLanes[i] <= now + 600) {
+            var p = photos[Math.floor(Math.random() * photos.length)];
+            spawnPfCard(p);
+          }
+        }
+      }
+    }, 1200);
+  }
+
+  function fillPhotoFlow() {
+    if (inCloud || mode !== 'photo') return;
+    pfCards.forEach(function (el) {
+      el.getAnimations().forEach(function (a) { a.cancel(); });
+      forgetNode(el);
+      el.remove();
+    });
+    pfCards.clear();
+
+    var m = pfRowMetrics();
+    pfLanes = new Array(m.rows).fill(0);
+    refreshPfEmpty();
+    if (!photos.length) return;
+
+    var W = pfRows.clientWidth || 1200;
+    var gap = 64;
+    var stepX = m.cardW + gap;
+    var perRow = Math.ceil((W * 1.25) / stepX) + 1;
+    var speed = 130;
+
+    for (var r = 0; r < m.rows; r++) {
+      var rowOffset = r * Math.round(stepX * 0.45);
+      for (var c = 0; c < perRow; c++) {
+        var p = photos[(r * 11 + c * 3) % photos.length];
+        var card = buildPfCard(p, m.imgH, m.cardW);
+        card.style.top = (r * m.rowH + 8) + 'px';
+        pfRows.appendChild(card);
+
+        var dist = c * stepX + rowOffset;
+        var fromX = dir === -1 ? dist : (W - dist - m.cardW);
+        var toX = dir === -1 ? -m.cardW : W;
+        var dur = (Math.abs(fromX - toX) / speed) * 1000;
+        var anim = card.animate(
+          [{ transform: 'translate3d(' + fromX + 'px,0,0)' }, { transform: 'translate3d(' + toX + 'px,0,0)' }],
+          { duration: dur, easing: 'linear' }
+        );
+        pfCards.add(card);
+        trackNode(p.id, card);
+        anim.onfinish = (function (el, laneIdx) {
+          return function () {
+            pfCards.delete(el);
+            forgetNode(el);
+            el.remove();
+            pfLanes[laneIdx] = 0;
+            schedulePfBackfill();
+          };
+        })(card, r);
+      }
+      // 记录该行初始排布大约何时开始需要补卡
+      pfLanes[r] = performance.now() + ((W * 0.45) / speed) * 1000;
+    }
+  }
+
+  function refreshPfEmpty() {
+    pfEmpty.classList.toggle('on', photos.length === 0);
+  }
+
+  function clearMixBubbles() {
+    Array.prototype.slice.call(area.querySelectorAll('.dm')).forEach(function (el) {
+      el.getAnimations().forEach(function (a) { a.cancel(); });
+      forgetNode(el);
+      el.remove();
+    });
+    lanes = lanes.map(function () { return 0; });
+  }
+
+  function setMode(next) {
+    if (mode === next) return;
+    mode = next;
+    modeMixBtn.classList.toggle('active', mode === 'mix');
+    modePhotoBtn.classList.toggle('active', mode === 'photo');
+    document.body.classList.toggle('photoflow-mode', mode === 'photo');
+
+    if (mode === 'photo') {
+      clearMixBubbles();
+      pfTopLanes = [0];
+      setTimeout(function () { fillPhotoFlow(); }, 60);
+    } else {
+      pfCards.forEach(function (el) {
+        el.getAnimations().forEach(function (a) { a.cancel(); });
+        forgetNode(el);
+        el.remove();
+      });
+      pfCards.clear();
+      measure();
+      lanes = lanes.map(function () { return 0; });
+      fetch('/api/info').then(function (r) { return r.json(); }).then(function (d) {
+        if (mode !== 'mix' || inCloud) return;
+        (d.history || []).slice(-8).forEach(function (m, i) {
+          setTimeout(function () { spawnMix(m); }, i * 340);
+        });
+      }).catch(function () {});
+    }
+  }
+
+  modeMixBtn.addEventListener('click', function () { setMode('mix'); });
+  modePhotoBtn.addEventListener('click', function () { setMode('photo'); });
+
+  dirBtn.addEventListener('click', function () {
+    dir = dir === -1 ? 1 : -1;
+    dirBtn.textContent = dir === -1 ? '← 向左滚动' : '向右滚动 →';
+    if (inCloud) return;
+    if (mode === 'photo') {
+      fillPhotoFlow();
+    } else {
+      clearMixBubbles();
+      fetch('/api/info').then(function (r) { return r.json(); }).then(function (d) {
+        (d.history || []).slice(-6).forEach(function (m, i) {
+          setTimeout(function () { spawnMix(m); }, i * 300);
+        });
+      }).catch(function () {});
+    }
+  });
 
   function bumpTotal() {
     total += 1;
@@ -393,18 +784,25 @@
   }
 
   function clearAll() {
-    Array.prototype.slice.call(area.querySelectorAll('.dm')).forEach(function (el) {
+    Array.prototype.slice.call(document.querySelectorAll('.dm,.pf-card')).forEach(function (el) {
       el.getAnimations().forEach(function (a) { a.cancel(); });
       el.remove();
     });
+    activeNodes.clear();
+    photos = [];
+    pfCards.clear();
     lanes = lanes.map(function () { return 0; });
+    pfLanes = [];
+    pfTopLanes = [0];
     total = 0;
-    shown = 0;
+    photoTotal = 0;
     totalEl.textContent = '0';
+    photoTotalEl.textContent = '0';
     empty.classList.remove('gone');
+    refreshPfEmpty();
   }
 
-  /* ---------- 停止键 · 词云 ---------- */
+  /* ---------- 停止键 · 词云（保留原功能） ---------- */
   var cloudEl = document.getElementById('cloud');
   var cloudWords = document.getElementById('cloudWords');
   var cloudMeta = document.getElementById('cloudMeta');
@@ -421,7 +819,7 @@
     '来','看','过','着','地','得','里','外','中','没','没有','不是','就是','这个','那个','什么',
     '怎么','可以','我们','你们','他们','大家','自己','现在','时候','因为','所以','但是','然后',
     '如果','真的','感觉','觉得','已经','一个','还是','这样','那样','知道','喜欢','今天','明天',
-    '其实','应该','可能','一定','有点','非常','特别','东西','事情','出来','起来','一样','大家',
+    '其实','应该','可能','一定','有点','非常','特别','东西','事情','出来','起来','一样',
     'http','https','www','com','cn','html','jpg','png'
   ]);
 
@@ -445,59 +843,54 @@
     return out;
   }
 
-  function buildWords(texts) {
-    var counts = new Map();
-    texts.forEach(function (t) {
-      segment(t).forEach(function (w) {
-        if (w.length < 2) return;
-        if (/^\d+$/.test(w)) return;
-        if (STOP_WORDS.has(w)) return;
-        counts.set(w, (counts.get(w) || 0) + 1);
-      });
-    });
-    var list = [];
-    counts.forEach(function (count, text) {
-      list.push({ text: text, count: count });
-    });
-    list.sort(function (a, b) { return b.count - a.count || b.text.length - a.text.length; });
-    return list.slice(0, 120);
-  }
-
-  function hueOf(text) {
+  function hueOf(str) {
     var h = 0;
-    for (var i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) % 9973;
+    for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
     return CLOUD_HUES[h % CLOUD_HUES.length];
   }
 
-  function buildSeeds(W, H) {
-    var cols = W > 1100 ? 5 : 4;
-    var rows = H > 420 ? 3 : 2;
-    var seeds = [];
-    for (var r = 0; r < rows; r++) {
-      for (var c = 0; c < cols; c++) {
-        seeds.push({
-          x: W * (c + 0.5) / cols,
-          y: H * (r + 0.5) / rows
-        });
+  function buildWords(texts) {
+    var counts = new Map();
+    texts.forEach(function (t) {
+      var seen = new Set();
+      segment(t).forEach(function (w) {
+        if (!w || w.length < 2 || STOP_WORDS.has(w) || /^[a-z0-9]+$/.test(w)) return;
+        if (seen.has(w)) return;
+        seen.add(w);
+        counts.set(w, (counts.get(w) || 0) + 1);
+      });
+      var raw = t.trim();
+      if (raw.length >= 2 && raw.length <= 10) {
+        var key = raw.toLowerCase();
+        if (!STOP_WORDS.has(key) && !counts.has(key)) counts.set(key, 1);
       }
-    }
-    var mx = W / 2, my = H * 0.5;
-    seeds.sort(function (a, b) {
-      var da = Math.pow(a.x - mx, 2) + Math.pow(a.y - my, 2);
-      var db = Math.pow(b.x - mx, 2) + Math.pow(b.y - my, 2);
-      return da - db;
     });
-    return seeds;
+    return Array.from(counts.entries())
+      .map(function (kv) { return { text: kv[0], count: kv[1] }; })
+      .sort(function (a, b) { return b.count - a.count || b.text.length - a.text.length; })
+      .slice(0, 110);
   }
 
-  function findSpot(ww, hh, placed, W, H, seed, maxSteps) {
-    for (var i = 0; i < maxSteps; i++) {
-      var t = i * 0.34;
-      var x = seed.x + Math.cos(t) * (t * 2.3);
-      var y = seed.y + Math.sin(t) * (t * 1.25);
-      var halfW = ww / 2, halfH = hh / 2;
-      if (x - halfW < 8 || x + halfW > W - 8) continue;
-      if (y - halfH < 2 || y + halfH > H - 2) continue;
+  function buildSeeds(W, H) {
+    var seeds = [];
+    var cols = 9, rows = 6;
+    for (var y = 0; y < rows; y++) {
+      for (var x = 0; x < cols; x++) {
+        seeds.push({ x: (x + 0.5) / cols * W, y: (y + 0.5) / rows * H });
+      }
+    }
+    return seeds.sort(function () { return Math.random() - 0.5; });
+  }
+
+  function findSpot(ww, hh, placed, W, H, seed, maxTries) {
+    var halfW = ww / 2, halfH = hh / 2;
+    var sx = seed.x, sy = seed.y;
+    for (var i = 0; i < maxTries; i++) {
+      var t = i * 0.48;
+      var r = 13.5 * Math.sqrt(i);
+      var x = sx + Math.cos(t) * r;
+      var y = sy + Math.sin(t) * r * 0.62;
+      if (x - halfW < 2 || x + halfW > W - 2 || y - halfH < 2 || y + halfH > H - 2) continue;
       var rect = { x: x - halfW, y: y - halfH, w: ww, h: hh };
       var hit = false;
       for (var j = 0; j < placed.length; j++) {
@@ -515,17 +908,16 @@
 
     if (!list.length) {
       cloudEmpty.classList.add('on');
-      cloudMeta.textContent = '共 ' + msgCount + ' 条弹幕';
+      cloudMeta.textContent = '共 ' + msgCount + ' 条文字弹幕（本场另有照片 ' + photoTotal + ' 张）';
       return;
     }
     cloudEmpty.classList.remove('on');
-    cloudMeta.textContent = '共 ' + msgCount + ' 条弹幕 · ' + list.length + ' 个高频词';
+    cloudMeta.textContent = '共 ' + msgCount + ' 条文字弹幕 · ' + list.length + ' 个高频词 · 照片 ' + photoTotal + ' 张';
 
     var W = cloudWords.clientWidth;
     var H = cloudWords.clientHeight;
     var maxC = list[0].count;
     var minC = list[list.length - 1].count;
-    // 词越少字号越大，把版面撑开
     var density = Math.min(1, list.length / 60);
     var maxFont = Math.min(190, Math.max(96, W * (0.155 - 0.06 * density)));
     var minFont = Math.max(17, Math.min(28, W * 0.017));
@@ -550,7 +942,6 @@
       var ww = el.offsetWidth + 16;
       var hh = el.offsetHeight + 10;
 
-      // 每个词分到一个不同的起点，先在起点附近找空位，再向外扩散
       var pos = null;
       for (var si = 0; si < seeds.length && !pos; si++) {
         var base = seeds[(idx + si) % seeds.length];
@@ -577,15 +968,17 @@
     if (inCloud) return;
     inCloud = true;
 
-    Array.prototype.slice.call(area.querySelectorAll('.dm')).forEach(function (el) {
+    Array.prototype.slice.call(document.querySelectorAll('.dm,.pf-card')).forEach(function (el) {
       el.getAnimations().forEach(function (a) { a.cancel(); });
       el.remove();
     });
+    activeNodes.clear();
+    pfCards.clear();
     empty.classList.add('gone');
 
     cloudEl.classList.add('on');
-    cloudBtnLabel.textContent = '恢复实时弹幕';
-    cloudBack.textContent = '返回实时弹幕';
+    cloudBtnLabel.textContent = '恢复实时互动';
+    cloudBack.textContent = '返回实时大屏';
     cloudMeta.textContent = '正在整理…';
     cloudEmpty.classList.remove('on');
 
@@ -610,16 +1003,17 @@
     Array.prototype.slice.call(cloudWords.querySelectorAll('.word')).forEach(function (el) { el.remove(); });
     cloudEmpty.classList.remove('on');
     cloudBtnLabel.textContent = '停止 · 生成词云';
-    cloudBack.textContent = '返回实时弹幕';
+    cloudBack.textContent = '返回实时大屏';
 
-    if (total === 0) {
+    if (mode === 'photo') {
+      setTimeout(function () { fillPhotoFlow(); }, 80);
+    } else if (total === 0) {
       empty.classList.remove('gone');
     } else {
       empty.classList.add('gone');
     }
   }
 
-  // 停止即封场：服务端不再接收新弹幕，然后展示词云
   function stopWall() {
     cloudBtnLabel.textContent = '正在停止…';
     fetch('/api/close', { method: 'POST' })
@@ -638,6 +1032,8 @@
   cloudBack.addEventListener('click', resumeWall);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && inCloud) resumeWall();
+    if (e.key === '1') setMode('mix');
+    if (e.key === '2') setMode('photo');
   });
 
   function connect() {
@@ -657,12 +1053,59 @@
 
       if (data.type === 'init') {
         total = data.total || 0;
+        photoTotal = data.imageCount || 0;
         totalEl.textContent = total;
-        (data.history || []).forEach(function (m) { spawn(m); });
+        photoTotalEl.textContent = photoTotal;
+        photos = data.photos || [];
+        if (!shownInit) {
+          shownInit = true;
+          // 初始铺屏：每条轨道最多放 1 张，横向位置错开，保证零重叠且一打开画面就饱满
+          if (!laneCount) measure();
+          var initPool = (data.history || []).slice(-24);
+          var photoFirst = initPool.filter(function (x) { return x.image; }).slice(-4);
+          var textPool = initPool.filter(function (x) { return !x.image; });
+          var combined = [];
+          var pa = 0, ta = 0;
+          while ((pa < photoFirst.length || ta < textPool.length) && combined.length < laneCount) {
+            if (pa < photoFirst.length) combined.push(photoFirst[pa++]);
+            if (ta < textPool.length && combined.length < laneCount) combined.push(textPool[ta++]);
+          }
+          combined.forEach(function (m, laneIdx) {
+            var baseX = area.clientWidth * (0.18 + ((laneIdx * 0.27) % 0.62));
+            var startX = dir === -1 ? Math.round(baseX) : Math.round(area.clientWidth - baseX - 300);
+            spawnMixAtLane(m, startX, laneIdx);
+          });
+        }
+        refreshPfEmpty();
         if (data.closed) showCloud();
       } else if (data.type === 'danmaku' && data.message) {
-        if (!inCloud) spawn(data.message);
+        var m = data.message;
         bumpTotal();
+        if (m.image) {
+          photoTotal += 1;
+          photoTotalEl.textContent = photoTotal;
+          photos.push(m);
+          if (photos.length > 160) photos.shift();
+          refreshPfEmpty();
+        }
+        if (inCloud) return;
+        if (mode === 'mix') {
+          spawnMix(m);
+        } else {
+          if (m.image) spawnPfCard(m);
+          if (m.text) {
+            if (pfTopLanes.length !== 1) pfTopLanes = [0];
+            spawnInLanes({ id: m.id, text: m.text, nick: m.nick, hue: m.hue, image: '' }, pfTop, pfTopLanes, 74, '21px', SPEED);
+          }
+        }
+      } else if (data.type === 'remove') {
+        removeById(data.id);
+        total = Math.max(0, total - 1);
+        totalEl.textContent = total;
+        if (data.hadImage) {
+          photoTotal = Math.max(0, photoTotal - 1);
+          photoTotalEl.textContent = photoTotal;
+        }
       } else if (data.type === 'clear') {
         clearAll();
         hideCloud();
@@ -690,13 +1133,20 @@
   }
 
   measure();
+  refreshPfEmpty();
   tickClock();
   setInterval(tickClock, 10000);
+  setInterval(function () {
+    if (mode === 'photo' && !inCloud) schedulePfBackfill();
+  }, 3500);
 
   var resizeTimer;
   window.addEventListener('resize', function () {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(measure, 180);
+    resizeTimer = setTimeout(function () {
+      measure();
+      if (mode === 'photo') fillPhotoFlow();
+    }, 200);
   });
 
   connect();

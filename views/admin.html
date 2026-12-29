@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>弹幕墙管理台</title>
+<title>弹幕 · 照片互动墙管理台</title>
 <style>
   :root{
     --ink:#eef3ff;
@@ -23,7 +23,7 @@
                      radial-gradient(700px 420px at 90% 0%,rgba(150,70,255,.18),transparent 65%);
     -webkit-font-smoothing:antialiased;
   }
-  .wrap{width:100%;max-width:760px}
+  .wrap{width:100%;max-width:820px}
   .head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px}
   h1{font-size:24px;font-weight:700;letter-spacing:.04em}
   h1 small{display:block;margin-top:7px;font-size:12px;font-weight:400;letter-spacing:.14em;color:var(--dim)}
@@ -33,7 +33,7 @@
   }
   .pill.bad{color:#ffb0b0;border-color:rgba(255,120,120,.3);background:rgba(255,90,90,.1)}
 
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:22px}
   .stat{
     background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;
     backdrop-filter:blur(12px);
@@ -43,9 +43,10 @@
 
   .panel{
     background:var(--card);border:1px solid var(--line);border-radius:20px;
-    padding:24px;backdrop-filter:blur(14px);
+    padding:24px;backdrop-filter:blur(14px);margin-bottom:20px;
   }
-  .panel h2{font-size:15px;font-weight:600;letter-spacing:.06em;margin-bottom:8px}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+  .panel h2{font-size:15px;font-weight:600;letter-spacing:.06em}
   .panel p{font-size:13px;line-height:1.75;color:var(--dim)}
   .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
   button{
@@ -57,7 +58,8 @@
   button:active{transform:translateY(1px)}
   .danger{background:linear-gradient(96deg,#ff5d73,#ff8a5c);border:0;color:#2a0509}
   .danger.arming{background:linear-gradient(96deg,#ffd166,#ffb03a);color:#2a1a00}
-  .ghost{color:rgba(210,226,255,.82)}
+  .mini{padding:6px 12px;border-radius:9px;font-size:12px;color:#ffb3c1;border-color:rgba(255,110,130,.3);background:rgba(255,90,120,.1)}
+  .mini:hover{background:rgba(255,90,120,.22)}
   .link{
     display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-size:13px;
     color:rgba(180,205,255,.75);padding:10px 4px;
@@ -71,8 +73,21 @@
     font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;
     background:rgba(255,255,255,.07);padding:2px 6px;border-radius:5px;
   }
+
+  .feed{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  .row{
+    display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;
+    background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);
+  }
+  .row img{width:52px;height:52px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:rgba(255,255,255,.06)}
+  .row .body{flex:1;min-width:0}
+  .row .body b{font-size:13px;color:#9fdcff;margin-right:8px}
+  .row .body p{font-size:13.5px;color:#eef3ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .time{font-size:11.5px;color:var(--dim);flex:0 0 auto;font-variant-numeric:tabular-nums}
+  .empty-tip{text-align:center;color:var(--dim);font-size:13px;padding:18px 0}
+
   .foot{margin-top:24px;font-size:11.5px;color:rgba(190,210,245,.28);letter-spacing:.08em;text-align:center}
-  @media (max-width:640px){
+  @media (max-width:760px){
     .stats{grid-template-columns:repeat(2,1fr)}
     body{padding:28px 16px}
   }
@@ -81,27 +96,37 @@
 <body>
 <div class="wrap">
   <div class="head">
-    <h1>弹幕墙管理台<small>清屏与拦截状态</small></h1>
+    <h1>弹幕 · 照片互动墙管理台<small>实时监控 · 单条撤回 · 清屏</small></h1>
     <span class="pill" id="authState">密钥校验中</span>
   </div>
 
   <div class="stats">
     <div class="stat"><b id="sTotal">0</b><span>累计上墙</span></div>
+    <div class="stat"><b id="sImages">0</b><span>当前照片</span></div>
     <div class="stat"><b id="sBlocked">0</b><span>拦截次数</span></div>
     <div class="stat"><b id="sWords">0</b><span>敏感词条数</span></div>
     <div class="stat"><b id="sScreens">0</b><span>在线连接</span></div>
   </div>
 
   <div class="panel">
+    <div class="panel-head">
+      <h2>最近上墙（最多显示最近 60 条）</h2>
+      <span style="font-size:12px;color:var(--dim)">每 3 秒自动刷新</span>
+    </div>
+    <p>看到不合适的文字或照片，点右侧「撤回」，大屏上正在滚动的对应内容会立即消失。</p>
+    <div class="feed" id="feed"><div class="empty-tip">正在加载…</div></div>
+  </div>
+
+  <div class="panel">
     <h2>清屏</h2>
-    <p>会立刻清空大屏上正在飘的弹幕，并把计数归零。已连接的手机端「刚刚上墙」同步清空，不删除 filter.txt。</p>
+    <p>会立刻清空大屏上正在滚动的弹幕与照片、把计数归零，并删除本场已上传的照片文件。已连接手机端的「刚刚上墙」同步清空，不删除 filter.txt。</p>
     <div class="actions">
       <button class="danger" id="clearBtn">清空大屏</button>
       <a class="link" id="screenLink" href="/" target="_blank">打开大屏 ↗</a>
       <a class="link" id="sendLink" href="/send" target="_blank">打开发送页 ↗</a>
     </div>
     <div class="tip">
-      敏感词在项目根目录 <code>filter.txt</code> 中维护，一行一个词，保存后约 1 秒生效，无需重启。命中的弹幕会直接拒绝发送，不会出现在大屏。
+      敏感词在项目根目录 <code>filter.txt</code> 中维护，一行一个词，保存后约 1 秒生效，无需重启。命中的文字和署名会直接拒绝发送，不会出现在大屏。照片文字同样会经过敏感词检查。
     </div>
   </div>
 
@@ -113,17 +138,82 @@
   var key = new URLSearchParams(location.search).get('key') || '';
   var authState = document.getElementById('authState');
   var clearBtn = document.getElementById('clearBtn');
+  var feed = document.getElementById('feed');
   var arming = false;
   var armTimer;
 
   document.getElementById('screenLink').href = '/';
   document.getElementById('sendLink').href = '/send';
 
-  function headers() { return { 'x-admin-key': key }; }
+  function headers() { return { 'x-admin-key': key, 'Content-Type': 'application/json' }; }
 
   function setAuth(ok, text) {
     authState.textContent = text;
     authState.classList.toggle('bad', !ok);
+  }
+
+  function fmtTime(ts) {
+    var d = new Date(ts);
+    var p = function (n) { return n < 10 ? '0' + n : '' + n; };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  function loadRecent() {
+    fetch('/api/admin/recent', { headers: { 'x-admin-key': key }, cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) return;
+        var items = d.items || [];
+        if (!items.length) {
+          feed.innerHTML = '<div class="empty-tip">还没有内容，扫码发一条或上传照片试试</div>';
+          return;
+        }
+        // 若当前没有用户在输入/点击删除，直接重绘
+        if (feed.querySelector('button:hover')) return;
+        feed.innerHTML = '';
+        items.forEach(function (m) {
+          var row = document.createElement('div');
+          row.className = 'row';
+          if (m.image) {
+            var im = document.createElement('img');
+            im.src = m.image;
+            im.alt = '照片';
+            row.appendChild(im);
+          }
+          var body = document.createElement('div');
+          body.className = 'body';
+          if (m.nick) {
+            var b = document.createElement('b');
+            b.textContent = m.nick;
+            body.appendChild(b);
+          }
+          var p = document.createElement('p');
+          p.textContent = m.text || (m.image ? '［照片］' : '');
+          body.appendChild(p);
+          row.appendChild(body);
+
+          var time = document.createElement('span');
+          time.className = 'time';
+          time.textContent = fmtTime(m.ts);
+          row.appendChild(time);
+
+          var del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'mini';
+          del.textContent = '撤回';
+          del.addEventListener('click', function () {
+            del.disabled = true;
+            fetch('/api/delete', {
+              method: 'POST',
+              headers: headers(),
+              body: JSON.stringify({ id: m.id })
+            }).then(function () { loadRecent(); loadStats(); });
+          });
+          row.appendChild(del);
+          feed.appendChild(row);
+        });
+      })
+      .catch(function () {});
   }
 
   function loadStats() {
@@ -133,6 +223,7 @@
         if (!res.ok || !res.d.ok) { setAuth(false, '密钥无效'); return; }
         setAuth(true, '已连接 · 密钥有效');
         document.getElementById('sTotal').textContent = res.d.total;
+        document.getElementById('sImages').textContent = res.d.imageCount || 0;
         document.getElementById('sBlocked').textContent = res.d.blocked;
         document.getElementById('sWords').textContent = res.d.words;
         document.getElementById('sScreens').textContent = res.d.screens;
@@ -157,6 +248,7 @@
           clearBtn.textContent = '已清屏';
           setTimeout(function () { clearBtn.textContent = '清空大屏'; }, 1600);
           loadStats();
+          loadRecent();
         } else {
           clearBtn.textContent = '清屏失败';
         }
@@ -173,7 +265,9 @@
   }
 
   loadStats();
+  loadRecent();
   setInterval(loadStats, 5000);
+  setInterval(loadRecent, 3000);
 })();
 </script>
 </body>
